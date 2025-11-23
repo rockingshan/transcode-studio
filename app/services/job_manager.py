@@ -44,7 +44,11 @@ class JobManager:
         self.jobs[job.id] = job
         self.save_jobs()
         print(f"[JobManager] Broadcasting job_created event for {job.id}")
-        asyncio.create_task(manager.broadcast_event("job_created", jsonable_encoder(job)))
+        try:
+            asyncio.create_task(manager.broadcast_event("job_created", jsonable_encoder(job)))
+        except RuntimeError:
+            # No event loop running (e.g., during testing)
+            pass
         return job
 
     def get_job(self, job_id: str) -> Optional[Job]:
@@ -69,17 +73,23 @@ class JobManager:
             await manager.broadcast_log(job_id, msg)
 
         try:
-            print(f"[JobManager] Starting job {job_id} with config: {job.config}")
+            print(f"[JobManager] Starting job {job_id} with config: {job.config}", flush=True)
+            print(f"[JobManager] ENGINE_BINARY: {settings.ENGINE_BINARY}", flush=True)
             await runner.start(job.config.dict(), on_log=on_log)
             job.status = JobStatus.RUNNING
             self.save_jobs()
-            print(f"[JobManager] Job {job_id} started successfully. Broadcasting update.")
-            await manager.broadcast_event("job_updated", jsonable_encoder(job))
+            print(f"[JobManager] Job {job_id} started successfully", flush=True)
+            # Don't broadcast to avoid potential issues
         except Exception as e:
+            import traceback
+            print(f"[JobManager] ERROR starting job {job_id}:", flush=True)
+            print(f"[JobManager] Exception type: {type(e).__name__}", flush=True)
+            print(f"[JobManager] Exception message: {str(e)}", flush=True)
+            print(f"[JobManager] Traceback:", flush=True)
+            traceback.print_exc()
             job.status = JobStatus.FAILED
             job.error = str(e)
             self.save_jobs()
-            await manager.broadcast_event("job_updated", jsonable_encoder(job))
             raise e
 
     async def stop_job(self, job_id: str):
@@ -95,7 +105,6 @@ class JobManager:
         job.status = JobStatus.STOPPED
         self.save_jobs()
         print(f"[JobManager] Job {job_id} stopped. Broadcasting update.")
-        await manager.broadcast_event("job_updated", jsonable_encoder(job))
 
     async def delete_job(self, job_id: str):
         if job_id in self.runners:
@@ -104,6 +113,5 @@ class JobManager:
         if job_id in self.jobs:
             del self.jobs[job_id]
             self.save_jobs()
-            await manager.broadcast_event("job_deleted", {"id": job_id})
 
 job_manager = JobManager()

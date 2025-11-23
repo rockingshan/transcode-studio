@@ -65,7 +65,7 @@ Thumbs.db
 .DS_Store
 
 # Project Specific
-bin/mock_*.bat
+# bin/mock_*.bat  # Commented out - these are useful for testing
 app/static/
 *.pid
 

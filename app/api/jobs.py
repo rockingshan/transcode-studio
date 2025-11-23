@@ -23,12 +23,27 @@ async def get_job(job_id: str):
 
 @router.post("/jobs/start/{job_id}")
 async def start_job(job_id: str):
+    import sys
+    print(f"[API] Received request to start job: {job_id}", flush=True)
+    sys.stdout.flush()
     try:
+        print(f"[API] Calling job_manager.start_job({job_id})", flush=True)
+        sys.stdout.flush()
         await job_manager.start_job(job_id)
+        print(f"[API] Job {job_id} started successfully", flush=True)
+        sys.stdout.flush()
         return {"status": "started"}
     except ValueError as e:
+        print(f"[API] ValueError: {e}", flush=True)
+        sys.stdout.flush()
         raise HTTPException(status_code=404, detail=str(e))
     except Exception as e:
+        print(f"[API] Exception type: {type(e).__name__}", flush=True)
+        print(f"[API] Exception message: {str(e)}", flush=True)
+        sys.stdout.flush()
+        import traceback
+        traceback.print_exc()
+        sys.stdout.flush()
         raise HTTPException(status_code=500, detail=str(e))
 
 @router.post("/jobs/stop/{job_id}")
